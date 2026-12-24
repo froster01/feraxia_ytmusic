@@ -11,7 +11,7 @@
 // and the library is missing with nothing said. A Gradle task declares the
 // directory as its output instead, so an empty jniLibs is a task to re-run.
 group = "net.feraxis.feraxia_ytmusic"
-version = "0.1.1"
+version = "0.1.2"
 
 buildscript {
     repositories {

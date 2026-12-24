@@ -20,9 +20,24 @@ export 'src/server.dart' show MusicServer;
 /// phone — "Couldn't reach YouTube Music", "This song can't be played: …" —
 /// never an address or a parser name.
 abstract final class YtMusic {
-  /// Loads the native library. Safe to call more than once; later calls do
-  /// nothing. Everything else waits on this having happened.
-  static Future<void> ready() => RustLib.init();
+  /// Loads the native library. Everything else waits on this having happened.
+  ///
+  /// Safe to call more than once, and from more than one place at once: the
+  /// first call is remembered and the rest wait on it. `RustLib.init()` is
+  /// not safe that way — a second call throws "Should not initialize
+  /// flutter_rust_bridge twice" — and an app with a player and a catalogue
+  /// has two honest reasons to ask for the library, which is exactly how that
+  /// was found.
+  static Future<void>? _loading;
+  static Future<void> ready() => _loading ??= _load();
+
+  static Future<void> _load() async {
+    try {
+      await RustLib.init();
+    } on StateError {
+      // Already up: a hot restart keeps the native side and loses this flag.
+    }
+  }
 
   static Map<String, Object?> _object(String text) =>
       jsonDecode(text) as Map<String, Object?>;
