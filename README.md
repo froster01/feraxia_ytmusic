@@ -67,11 +67,18 @@ flutter_rust_bridge_codegen generate
 ./tool/build-android.ps1
 ```
 
-`android/CMakeLists.txt` compiles nothing. It unpacks the archive
-`tool/build-android.ps1` writes, and only when there is none does it reach for
-the matching GitHub release — so a local build is never silently replaced by a
-published one, and an app building against this plugin needs neither Rust nor
-an NDK.
+The `fetchNativeLibraries` task in `android/build.gradle` compiles nothing. It
+unpacks the archive `tool/build-android.ps1` writes, and only when there is
+none does it reach for the matching GitHub release — so a local build is never
+silently replaced by a published one, and an app building against this plugin
+needs neither Rust nor an NDK.
+
+It was a CMake script first, following the flutter_rust_bridge guide, and that
+shipped an APK with no library in it: CMake unpacks at configure time,
+configuration is cached, and anything that emptied `jniLibs` left it empty
+while the build still succeeded. The Gradle task declares `jniLibs` as its
+output, so an empty directory is a task to re-run, and an archive that holds no
+libraries fails the build.
 
 Checks:
 
@@ -88,9 +95,10 @@ flutter analyze; flutter test
   `rustls-tls-webpki-roots` where the desktop keeps the machine's own roots.
   This is the only divergence in the client's configuration, and it is the one
   that would otherwise fail on a phone and nowhere else.
-- **Size.** One arm64 library is 3.25 MB on disk and about 1.55 MB compressed
-  in the APK. Only `arm64-v8a` ships; `tool/build-android.ps1 -All` adds the
-  others for an emulator.
+- **Size.** arm64-v8a is 3.25 MB, armeabi-v7a 2.04 MB and x86_64 3.58 MB, which
+  is 4.41 MB for all three in the release archive. All three ship, because the
+  APK they go into is universal: arm64 alone meant music failed to load on an
+  emulator and on armeabi-v7a, with nothing said about why.
 
 ## Licence
 

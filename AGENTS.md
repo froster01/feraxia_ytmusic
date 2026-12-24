@@ -31,8 +31,13 @@ compare needs a reason written down.
   are not a runtime at all.
 - **Certificate roots are compiled in**, because Android has none to read. Do
   not "fix" this back to native roots.
-- Keep `arm64-v8a` the only ABI that ships. Measure the library after anything
-  that adds a dependency, and record the number in the README.
+- Ship every ABI the app's APK carries: arm64-v8a, armeabi-v7a and x86_64.
+  Shipping arm64 alone made music fail to load on an emulator with nothing to
+  say why. Measure the libraries after anything that adds a dependency and
+  record the numbers in the README.
+- The version is written in `pubspec.yaml` and again in `android/build.gradle`,
+  and the archive name is built from it. They have to agree, or the task looks
+  for an archive nobody wrote.
 - Never commit a built library or an archive. They are release assets.
 - Keep comments short and explain only what is not obvious from the code.
 

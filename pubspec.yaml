@@ -3,7 +3,7 @@ description: >-
   YouTube Music for Feraxia on Android: the catalogue, lyrics and audio of the
   desktop app behind a Dart bridge, with the audio served to a player over
   loopback so no address leaves the plugin.
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 
 environment:
