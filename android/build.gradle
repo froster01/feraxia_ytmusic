@@ -50,10 +50,30 @@ tasks.register("fetchNativeLibraries") {
         // silently replaced by a published one.
         if (!archiveFile.exists()) {
             def source = "https://github.com/froster01/feraxia_ytmusic/releases/download/feraxia_ytmusic-v${version}/android.tar.gz"
+            // A private repository answers 404 to anyone without a token, and
+            // a build machine has no reason to guess why. GITHUB_TOKEN is what
+            // Actions already provides; locally, `gh auth token` gives one.
+            def token = System.getenv("FERAXIA_YTMUSIC_TOKEN") ?: System.getenv("GITHUB_TOKEN")
             logger.lifecycle("feraxia_ytmusic: fetching ${source}")
             def temporary = new File("${archiveFile}.part")
-            new URL(source).withInputStream { input ->
-                temporary.withOutputStream { output -> output << input }
+            try {
+                def connection = new URL(source).openConnection()
+                if (token) connection.setRequestProperty("Authorization", "Bearer ${token}")
+                connection.setRequestProperty("Accept", "application/octet-stream")
+                connection.inputStream.withStream { input ->
+                    temporary.withOutputStream { output -> output << input }
+                }
+            } catch (IOException problem) {
+                temporary.delete()
+                throw new GradleException(
+                    "feraxia_ytmusic: could not fetch ${source} (${problem.message}).\n" +
+                    (token
+                        ? "The token in the environment did not open it. Check that it can read the repository."
+                        : "The repository is private, so an anonymous build cannot reach its releases. " +
+                          "Either set GITHUB_TOKEN, or run feraxia_ytmusic's tool/build-android.ps1 " +
+                          "and copy ${archiveName} into this directory."),
+                    problem
+                )
             }
             // Named only once it is whole, so an interrupted download is not
             // mistaken for an archive next time.
