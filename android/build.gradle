@@ -1,7 +1,15 @@
 // Groovy, as the app that consumes this keeps its Android packaging in Groovy.
-// Nothing here compiles Rust: CMake only unpacks the libraries built by
-// `tool/build-android.ps1` or downloaded from this plugin's release, so an app
-// building against it needs no Rust toolchain and no NDK of its own.
+//
+// Nothing here compiles Rust. `fetchNativeLibraries` puts the prebuilt
+// libraries where Gradle packages them from, so an app building against this
+// plugin needs neither a Rust toolchain nor an NDK.
+//
+// This was a CMake script first, following the flutter_rust_bridge guide, and
+// it shipped an APK with no library in it. CMake downloads and unpacks at
+// configure time, and configuration is cached: anything that empties jniLibs
+// without touching CMakeLists leaves the directory empty, the build succeeds,
+// and the library is missing with nothing said. A Gradle task declares the
+// directory as its output instead, so an empty jniLibs is a task to re-run.
 group = "net.feraxis.feraxia_ytmusic"
 version = "0.1.0"
 
@@ -24,6 +32,52 @@ rootProject.allprojects {
 
 apply plugin: "com.android.library"
 
+def archiveName = "feraxia_ytmusic-v${version}.tar.gz"
+def archiveFile = file(archiveName)
+def nativeLibraries = file("src/main/jniLibs")
+
+tasks.register("fetchNativeLibraries") {
+    description = "Unpacks the prebuilt libraries this plugin packages."
+    // The directory is the output, so Gradle re-runs this whenever it is
+    // missing or empty rather than trusting that a past build filled it.
+    outputs.dir(nativeLibraries)
+    inputs.property("version", version)
+
+    doLast {
+        // The archive is taken as found: `tool/build-android.ps1` writes one
+        // while the plugin is being worked on, and only when there is none
+        // does this reach for the matching release. A local build is never
+        // silently replaced by a published one.
+        if (!archiveFile.exists()) {
+            def source = "https://github.com/froster01/feraxia_ytmusic/releases/download/feraxia_ytmusic-v${version}/android.tar.gz"
+            logger.lifecycle("feraxia_ytmusic: fetching ${source}")
+            def temporary = new File("${archiveFile}.part")
+            new URL(source).withInputStream { input ->
+                temporary.withOutputStream { output -> output << input }
+            }
+            // Named only once it is whole, so an interrupted download is not
+            // mistaken for an archive next time.
+            temporary.renameTo(archiveFile)
+        }
+
+        delete(nativeLibraries)
+        copy {
+            from tarTree(resources.gzip(archiveFile))
+            into nativeLibraries
+        }
+
+        def found = fileTree(nativeLibraries).matching { include "**/*.so" }.files
+        if (found.isEmpty()) {
+            throw new GradleException(
+                "feraxia_ytmusic: ${archiveName} held no libraries. Delete it and build again."
+            )
+        }
+        found.each { logger.lifecycle("feraxia_ytmusic: ${it.parentFile.name}/${it.name}") }
+    }
+}
+
+tasks.named("preBuild") { dependsOn("fetchNativeLibraries") }
+
 android {
     namespace = "net.feraxis.feraxia_ytmusic"
     compileSdk = 36
@@ -34,13 +88,7 @@ android {
     }
 
     defaultConfig {
-        // The app's own floor. The Rust standard library needs API 21 at least.
+        // The app's own floor.
         minSdk = 26
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = "CMakeLists.txt"
-        }
     }
 }
