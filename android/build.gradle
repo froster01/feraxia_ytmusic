@@ -1,0 +1,46 @@
+// Groovy, as the app that consumes this keeps its Android packaging in Groovy.
+// Nothing here compiles Rust: CMake only unpacks the libraries built by
+// `tool/build-android.ps1` or downloaded from this plugin's release, so an app
+// building against it needs no Rust toolchain and no NDK of its own.
+group = "net.feraxis.feraxia_ytmusic"
+version = "0.1.0"
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath "com.android.tools.build:gradle:9.3.1"
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: "com.android.library"
+
+android {
+    namespace = "net.feraxis.feraxia_ytmusic"
+    compileSdk = 36
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // The app's own floor. The Rust standard library needs API 21 at least.
+        minSdk = 26
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = "CMakeLists.txt"
+        }
+    }
+}

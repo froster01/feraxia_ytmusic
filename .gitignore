@@ -1,0 +1,15 @@
+# Dart and Flutter
+.dart_tool/
+.packages
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Rust
+rust/target/
+
+# Built libraries. These are release assets, never commits: one arm64 build is
+# 3.25 MB, and a repository that carries them grows by that much every time.
+android/src/main/jniLibs/
+android/*.tar.gz

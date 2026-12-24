@@ -1,0 +1,51 @@
+[package]
+name = "feraxia_ytmusic"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "Apache-2.0"
+publish = false
+description = "YouTube Music for Feraxia on Android: the catalogue, lyrics and audio of the desktop app, behind a Dart bridge."
+
+[lib]
+crate-type = ["cdylib", "staticlib", "lib"]
+
+# `flutter_rust_bridge`'s attribute macro reads a cfg that belongs to the crate
+# it expands into, so every `#[frb(...)]` warns without this.
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = [
+  "cfg(frb_expand)",
+] }
+
+[dependencies]
+anyhow = "1"
+flutter_rust_bridge = "=2.13.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The whole crate runs on one runtime, created once. `block_on` needs more than
+# one worker, because a range read waits on a request that the same runtime has
+# to drive.
+tokio = { version = "1.44", features = ["rt-multi-thread"] }
+
+# Android carries no certificate directory that rustls can read, so the roots
+# are the ones compiled in rather than the ones found on the machine. The
+# desktop app keeps native roots; this is the one place the two diverge.
+ytmusic = { version = "=0.1.1", default-features = false, features = [
+  "rustls-tls-webpki-roots",
+] }
+reqwest = { version = "0.12", default-features = false, features = [
+  "rustls-tls-webpki-roots",
+] }
+
+[dev-dependencies]
+tokio = { version = "1.44", features = ["rt-multi-thread", "macros"] }
+
+# The phone carries this in the APK, so it is built for size. Unwinding stays:
+# `flutter_rust_bridge` catches a panic and raises it in Dart, and `abort` would
+# take the whole app down instead.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "symbols"

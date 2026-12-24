@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The catalogue and the audio both come over the network. The app that
+         consumes this already declares it; a library that needs it declares it
+         too, so it is never missing from a host that does not. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+</manifest>
