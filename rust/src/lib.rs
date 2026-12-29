@@ -12,6 +12,8 @@
 pub mod api;
 mod model;
 mod source;
+#[cfg(test)]
+mod tests;
 mod timed;
 
 /// Written by `flutter_rust_bridge_codegen generate`. It has to be declared
@@ -27,6 +29,10 @@ use ytmusic::{
 };
 
 const FAILED: &str = "Music is unavailable right now. Try again.";
+/// Songs one radio answer tries to carry, so a queue of similar songs does not run dry.
+const RADIO_ENOUGH: usize = 10;
+/// How many further parts one radio answer may ask for. Each one is another request.
+const RADIO_PARTS: usize = 3;
 
 /// One client and one set of open songs for the whole process, as the desktop
 /// app keeps one for the whole run.
@@ -167,6 +173,9 @@ impl Music {
     }
 
     /// Songs that go with one song. The first row is the song itself.
+    ///
+    /// A radio is often mostly music videos, which Music leaves out, so a thin
+    /// part asks for the next one.
     async fn radio(&self, id: String, next: Option<String>) -> Result<Tracks, String> {
         let client = self.client()?;
         let page = match next {
@@ -177,7 +186,19 @@ impl Music {
                 queue.map(|queue| queue.tracks)
             }
         };
-        Ok(page.map_err(explain)?.into())
+        let mut queue = Tracks::from(page.map_err(explain)?);
+        for _ in 0..RADIO_PARTS {
+            if queue.songs() >= RADIO_ENOUGH {
+                break;
+            }
+            let Some(token) = queue.more() else { break };
+            // The songs already found are worth more than the error of one further part.
+            let Ok(part) = client.watch_next(&token).await else {
+                break;
+            };
+            queue.add(part.into());
+        }
+        Ok(queue)
     }
 
     async fn lyrics(

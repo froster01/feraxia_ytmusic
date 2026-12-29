@@ -172,8 +172,17 @@ fn track(track: model::Track) -> Option<Track> {
     })
 }
 
+/// Music mode plays songs. A music video, a video of a member and a podcast episode are left out,
+/// because the sound of a video is not the recording the song is.
+fn is_song(track: &model::Track) -> bool {
+    !matches!(
+        track.kind,
+        model::TrackKind::Episode | model::TrackKind::Video
+    )
+}
+
 fn tracks(list: Vec<model::Track>) -> Vec<Track> {
-    list.into_iter().filter_map(track).collect()
+    list.into_iter().filter(is_song).filter_map(track).collect()
 }
 
 fn album(album: model::Album) -> Card {
@@ -194,12 +203,11 @@ fn album(album: model::Album) -> Card {
     }
 }
 
-/// Search, shelves and artist pages list music only. A playlist keeps its videos, because leaving
-/// them out would leave holes in it; they play as sound like any other song.
+/// Every list of Music mode shows songs only, so a playlist or a queue can have fewer rows than
+/// YouTube Music shows for it.
 fn item(item: model::Item) -> Option<Item> {
-    use model::TrackKind::{Episode, Video};
     Some(match item {
-        model::Item::Track(row) if !matches!(row.kind, Episode | Video) => Item::Track(track(row)?),
+        model::Item::Track(row) if is_song(&row) => Item::Track(track(row)?),
         model::Item::Album(row) => Item::Album(album(row)),
         model::Item::Artist(row) => Item::Artist(Card {
             id: row.id.into(),
@@ -268,6 +276,22 @@ impl From<model::Page<model::Track>> for Tracks {
             tracks: tracks(page.items),
             next: token(page.next),
         }
+    }
+}
+
+impl Tracks {
+    /// The rows the renderer gets. A part of a queue can hold mostly videos and carry few.
+    pub(super) fn songs(&self) -> usize {
+        self.tracks.len()
+    }
+    /// Where the next part of the same queue starts.
+    pub(super) fn more(&self) -> Option<model::Continuation> {
+        self.next.clone().map(model::Continuation::from_token)
+    }
+    /// Keeps these rows and continues where the newer part ends.
+    pub(super) fn add(&mut self, part: Self) {
+        self.tracks.extend(part.tracks);
+        self.next = part.next;
     }
 }
 
